@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Apex Horizon — 3D Car Racing Championship</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%230b1020'/><path d='M20 72 L50 20 L80 72 L66 72 L50 44 L34 72 Z' fill='%2300e5ff'/><circle cx='50' cy='70' r='8' fill='%23ffb300'/></svg>" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen WebGL Canvas -->
+  <div id="canvas-container">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Screen Effects Overlays -->
+  <div id="damage-vignette"></div>
+  <div id="speed-lines"></div>
+  <div id="flash-overlay"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <!-- 1. LOADING SCREEN -->
+  <section id="screen-loading" class="screen active">
+    <div class="loading-content">
+      <div class="brand-badge">3D WEBGL CHAMPIONSHIP</div>
+      <h1 class="brand-title">APEX <span>HORIZON</span></h1>
+      <p class="brand-sub">20 Progressive Racing Phases • 5 Supercars • Dynamic Environments</p>
+      <div class="loading-bar-wrap">
+        <div id="loading-bar" class="loading-bar"></div>
+      </div>
+      <div id="loading-status" class="loading-status">Initializing WebGL Engine...</div>
+      <div id="loading-error" class="loading-error hidden">
+        Unable to load Three.js. Please check your internet connection and reload the page.
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. MAIN MENU -->
+  <section id="screen-menu" class="screen">
+    <div class="menu-topbar">
+      <div class="stat-pill coins-pill">
+        <span class="coin-icon">●</span>
+        <span id="menu-coins">0</span>
+      </div>
+      <div class="stat-pill">
+        <span class="pill-label">STARS</span>
+        <span id="menu-stars">0/60</span>
+      </div>
+      <div class="stat-pill">
+        <span class="pill-label">BEST</span>
+        <span id="menu-best-score">0</span>
+      </div>
+      <button id="btn-menu-sound" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+    </div>
+
+    <div class="menu-hero">
+      <div class="brand-badge">SERIES IV • GRAND CHAMPIONSHIP</div>
+      <h1 class="brand-title">APEX <span>HORIZON</span></h1>
+      <p class="menu-car-label">ACTIVE CAR: <strong id="menu-selected-car">APEX GT</strong></p>
+
+      <div class="menu-actions">
+        <button id="btn-play" class="btn btn-primary btn-lg">
+          <span>▶</span> <span id="btn-play-label">PLAY PHASE 1</span>
+        </button>
+        <div class="menu-actions-row">
+          <button id="btn-phases" class="btn btn-secondary">🏁 PHASES (20)</button>
+          <button id="btn-garage" class="btn btn-secondary">🚗 GARAGE</button>
+        </div>
+        <div class="menu-actions-row">
+          <button id="btn-help" class="btn btn-ghost">? CONTROLS</button>
+          <button id="btn-reset-progress" class="btn btn-ghost btn-danger-text">↺ RESET DATA</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-footer">
+      <span>Drag or watch the live 3D showroom • Use <strong>W A S D</strong> / Arrows to race</span>
+    </div>
+  </section>
+
+  <!-- 3. CAR GARAGE / SELECTION SCREEN -->
+  <section id="screen-garage" class="screen">
+    <div class="panel-header">
+      <button id="btn-garage-back" class="btn btn-ghost">← BACK</button>
+      <h2>CAR GARAGE</h2>
+      <div class="stat-pill coins-pill">
+        <span class="coin-icon">●</span>
+        <span id="garage-coins">0</span>
+      </div>
+    </div>
+
+    <div class="garage-layout">
+      <div class="garage-viewport-hint">Drag horizontally to spin car</div>
+
+      <aside class="garage-sidebar glass-panel">
+        <div id="garage-car-list" class="garage-car-list"></div>
+
+        <div class="garage-details">
+          <div class="garage-car-head">
+            <h3 id="garage-car-name">Apex GT</h3>
+            <span id="garage-car-tag" class="tag">BALANCED</span>
+          </div>
+          <p id="garage-car-desc" class="garage-desc"></p>
+
+          <div class="stat-bars">
+            <div class="stat-row">
+              <span>TOP SPEED</span>
+              <div class="bar-track"><div id="stat-speed" class="bar-fill"></div></div>
+              <span id="stat-speed-val">0</span>
+            </div>
+            <div class="stat-row">
+              <span>ACCEL</span>
+              <div class="bar-track"><div id="stat-accel" class="bar-fill"></div></div>
+              <span id="stat-accel-val">0</span>
+            </div>
+            <div class="stat-row">
+              <span>HANDLING</span>
+              <div class="bar-track"><div id="stat-handling" class="bar-fill"></div></div>
+              <span id="stat-handling-val">0</span>
+            </div>
+            <div class="stat-row">
+              <span>ARMOR</span>
+              <div class="bar-track"><div id="stat-armor" class="bar-fill"></div></div>
+              <span id="stat-armor-val">0</span>
+            </div>
+          </div>
+
+          <div class="color-picker-wrap">
+            <span class="pill-label">PAINT COLOR</span>
+            <div id="garage-colors" class="color-swatches"></div>
+          </div>
+
+          <div class="garage-cta">
+            <button id="btn-garage-action" class="btn btn-primary btn-block">EQUIPPED</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 4. PHASE SELECTION SCREEN -->
+  <section id="screen-phases" class="screen">
+    <div class="panel-header">
+      <button id="btn-phases-back" class="btn btn-ghost">← BACK</button>
+      <h2>SELECT PHASE</h2>
+      <div class="header-stats">
+        <div class="stat-pill"><span class="pill-label">STARS</span> <span id="phases-stars">0/60</span></div>
+        <div class="stat-pill coins-pill"><span class="coin-icon">●</span> <span id="phases-coins">0</span></div>
+      </div>
+    </div>
+
+    <div class="phases-scroll">
+      <div class="tier-legend">
+        <button class="tier-filter active" data-tier="ALL">ALL (20)</button>
+        <button class="tier-filter" data-tier="BEGINNER">BEGINNER 1–5</button>
+        <button class="tier-filter" data-tier="INTERMEDIATE">INTERMEDIATE 6–10</button>
+        <button class="tier-filter" data-tier="ADVANCED">ADVANCED 11–15</button>
+        <button class="tier-filter" data-tier="EXPERT">EXPERT 16–20</button>
+      </div>
+      <div id="phase-grid" class="phase-grid"></div>
+    </div>
+  </section>
+
+  <!-- 5. GAMEPLAY HUD -->
+  <section id="screen-hud" class="screen hud-layer">
+    <!-- Top HUD Bar -->
+    <div class="hud-top">
+      <div class="hud-group hud-left">
+        <div class="hud-chip phase-chip">
+          <span class="hud-label" id="hud-tier">BEGINNER</span>
+          <strong id="hud-phase-title">P1 • Driving Practice</strong>
+        </div>
+        <div id="hud-objective" class="hud-chip objective-chip">
+          <span class="hud-label">OBJECTIVE</span>
+          <strong id="hud-objective-text">Reach the Finish</strong>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hud-chip timer-chip">
+          <span class="hud-label">TIME</span>
+          <strong id="hud-timer">00:45</strong>
+        </div>
+        <div class="hud-progress-wrap">
+          <div class="hud-progress-meta">
+            <span id="hud-distance">0m / 1000m</span>
+            <span id="hud-position" class="hidden">POS 1/6</span>
+          </div>
+          <div class="hud-progress-bar">
+            <div id="hud-progress-fill" class="hud-progress-fill"></div>
+            <div id="hud-progress-markers"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-chip">
+          <span class="hud-label">SCORE</span>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-chip coins-chip">
+          <span class="hud-label">COINS</span>
+          <strong id="hud-coins"><span class="coin-icon">●</span> 0</strong>
+        </div>
+        <button id="btn-hud-cam" class="hud-icon-btn" title="Switch Camera (C)">🎥</button>
+        <button id="btn-hud-sound" class="hud-icon-btn" title="Toggle Sound (M)">🔊</button>
+        <button id="btn-hud-pause" class="hud-icon-btn" title="Pause (P)">⏸</button>
+      </div>
+    </div>
+
+    <!-- Warning / Alert Banner (Police, Bridge, Speed) -->
+    <div id="hud-alert" class="hud-alert hidden"></div>
+
+    <!-- Floating Popups Container -->
+    <div id="hud-popups"></div>
+
+    <!-- Center Countdown Overlay -->
+    <div id="hud-countdown" class="hud-countdown hidden">3</div>
+
+    <!-- Tutorial / Phase Tip Toast -->
+    <div id="hud-tip" class="hud-tip hidden"></div>
+
+    <!-- Bottom HUD -->
+    <div class="hud-bottom">
+      <!-- Car Health / Integrity -->
+      <div class="hud-damage-panel">
+        <div class="hud-damage-head">
+          <span class="hud-label">CHASSIS INTEGRITY</span>
+          <span id="hud-health-val">100%</span>
+        </div>
+        <div class="health-bar-track">
+          <div id="hud-health-fill" class="health-bar-fill"></div>
+        </div>
+        <div id="hud-extra-stat" class="hud-extra-stat hidden"></div>
+      </div>
+
+      <!-- Mobile Touch Controls -->
+      <div id="mobile-controls" class="mobile-controls">
+        <div class="touch-cluster">
+          <button id="touch-left" class="touch-btn" aria-label="Steer Left">◀</button>
+          <button id="touch-right" class="touch-btn" aria-label="Steer Right">▶</button>
+        </div>
+        <div class="touch-cluster">
+          <button id="touch-brake" class="touch-btn touch-brake" aria-label="Brake">BRAKE</button>
+          <button id="touch-gas" class="touch-btn touch-gas" aria-label="Accelerate">GAS</button>
+        </div>
+      </div>
+
+      <!-- Speedometer Gauge -->
+      <div class="speedometer-wrap">
+        <svg viewBox="0 0 180 115" class="speedo-svg">
+          <defs>
+            <linearGradient id="speedoGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00e5ff" />
+              <stop offset="65%" stop-color="#ffb300" />
+              <stop offset="100%" stop-color="#ff3d57" />
+            </linearGradient>
+          </defs>
+          <path d="M 20 98 A 70 70 0 0 1 160 98" class="speedo-bg" />
+          <path id="speedo-arc" d="M 20 98 A 70 70 0 0 1 160 98" class="speedo-fill" stroke="url(#speedoGrad)" />
+        </svg>
+        <div class="speedo-readout">
+          <span id="hud-speed">0</span>
+          <small>KM/H</small>
+        </div>
+        <div class="speedo-meta">
+          <span class="gear-badge">G<strong id="hud-gear">1</strong></span>
+          <span id="hud-drift-badge" class="drift-badge hidden">DRIFT</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. PAUSE SCREEN -->
+  <section id="screen-pause" class="screen modal-screen">
+    <div class="modal-card glass-panel">
+      <div class="brand-badge">RACE PAUSED</div>
+      <h2 id="pause-phase-name">Phase 1</h2>
+      <div class="modal-actions">
+        <button id="btn-resume" class="btn btn-primary btn-block">▶ RESUME</button>
+        <button id="btn-pause-restart" class="btn btn-secondary btn-block">↻ RESTART PHASE</button>
+        <button id="btn-pause-touch" class="btn btn-ghost btn-block">📱 TOGGLE TOUCH CONTROLS</button>
+        <button id="btn-pause-phases" class="btn btn-ghost btn-block">🏁 PHASE SELECT</button>
+        <button id="btn-pause-menu" class="btn btn-ghost btn-block">⌂ MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. GAME OVER SCREEN -->
+  <section id="screen-gameover" class="screen modal-screen">
+    <div class="modal-card glass-panel danger-border">
+      <div class="brand-badge danger-badge">PHASE FAILED</div>
+      <h2 id="gameover-title">GAME OVER</h2>
+      <p id="gameover-reason" class="modal-subtitle">Your car took too much damage.</p>
+      <div class="result-grid">
+        <div class="result-item"><span>DISTANCE</span><strong id="go-distance">0m</strong></div>
+        <div class="result-item"><span>SCORE</span><strong id="go-score">0</strong></div>
+        <div class="result-item"><span>COINS</span><strong id="go-coins">0</strong></div>
+        <div class="result-item"><span>TOP SPEED</span><strong id="go-speed">0 km/h</strong></div>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-go-retry" class="btn btn-primary btn-block">↻ TRY AGAIN</button>
+        <div class="modal-actions-row">
+          <button id="btn-go-garage" class="btn btn-secondary">GARAGE</button>
+          <button id="btn-go-phases" class="btn btn-secondary">PHASES</button>
+        </div>
+        <button id="btn-go-menu" class="btn btn-ghost btn-block">⌂ MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. PHASE COMPLETED SCREEN -->
+  <section id="screen-complete" class="screen modal-screen">
+    <div class="modal-card glass-panel success-border">
+      <div class="brand-badge success-badge">PHASE COMPLETED</div>
+      <h2 id="complete-title">Phase 1 Cleared!</h2>
+      <div id="complete-best-badge" class="new-best-badge hidden">★ NEW HIGH SCORE ★</div>
+
+      <div class="stars-display" id="complete-stars">
+        <span class="star">★</span>
+        <span class="star">★</span>
+        <span class="star">★</span>
+      </div>
+
+      <div class="breakdown-list" id="complete-breakdown"></div>
+
+      <div class="total-reward-row">
+        <div>
+          <span class="pill-label">TOTAL SCORE</span>
+          <strong id="complete-total-score">0</strong>
+        </div>
+        <div class="text-right">
+          <span class="pill-label">COINS EARNED</span>
+          <strong class="coin-text">+<span id="complete-coins-earned">0</span></strong>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-next-phase" class="btn btn-primary btn-block">NEXT PHASE →</button>
+        <div class="modal-actions-row">
+          <button id="btn-complete-replay" class="btn btn-secondary">↻ REPLAY</button>
+          <button id="btn-complete-phases" class="btn btn-secondary">PHASES</button>
+        </div>
+        <button id="btn-complete-menu" class="btn btn-ghost btn-block">⌂ MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. FINAL CHAMPIONSHIP VICTORY SCREEN -->
+  <section id="screen-victory" class="screen modal-screen victory-overlay">
+    <div class="modal-card glass-panel victory-border">
+      <div class="trophy-icon">🏆</div>
+      <div class="brand-badge gold-badge">WORLD CHAMPION</div>
+      <h2 class="victory-title">GRAND CHAMPIONSHIP VICTORY!</h2>
+      <p class="modal-subtitle">You conquered all 20 phases of the Apex Horizon Championship.</p>
+
+      <div class="result-grid">
+        <div class="result-item"><span>FINAL SCORE</span><strong id="vic-score">0</strong></div>
+        <div class="result-item"><span>TOTAL STARS</span><strong id="vic-stars">0/60</strong></div>
+        <div class="result-item"><span>BANK COINS</span><strong id="vic-coins">0</strong></div>
+        <div class="result-item"><span>PHASES</span><strong>20 / 20</strong></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="btn-vic-garage" class="btn btn-primary btn-block">🚗 VISIT GARAGE</button>
+        <div class="modal-actions-row">
+          <button id="btn-vic-replay" class="btn btn-secondary">REPLAY FINALE</button>
+          <button id="btn-vic-phases" class="btn btn-secondary">ALL PHASES</button>
+        </div>
+        <button id="btn-vic-menu" class="btn btn-ghost btn-block">⌂ MAIN MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- HELP / CONTROLS MODAL -->
+  <section id="modal-help" class="screen modal-screen">
+    <div class="modal-card glass-panel">
+      <div class="brand-badge">HOW TO PLAY</div>
+      <h2>DRIVING CONTROLS</h2>
+      <div class="controls-table">
+        <div class="ctrl-row"><kbd>W</kbd> / <kbd>↑</kbd><span>Accelerate</span></div>
+        <div class="ctrl-row"><kbd>S</kbd> / <kbd>↓</kbd><span>Brake / Reverse</span></div>
+        <div class="ctrl-row"><kbd>A</kbd> / <kbd>←</kbd><span>Steer Left</span></div>
+        <div class="ctrl-row"><kbd>D</kbd> / <kbd>→</kbd><span>Steer Right</span></div>
+        <div class="ctrl-row"><kbd>SPACE</kbd><span>Handbrake / Drift</span></div>
+        <div class="ctrl-row"><kbd>C</kbd><span>Switch Camera View</span></div>
+        <div class="ctrl-row"><kbd>M</kbd><span>Mute / Unmute Audio</span></div>
+        <div class="ctrl-row"><kbd>P</kbd><span>Pause Game</span></div>
+      </div>
+      <p class="help-note">Collect coins to unlock 4 high-performance supercars in the Garage. Complete phases with fewer collisions and faster times to earn up to <strong>3 stars</strong> per phase!</p>
+      <button id="btn-help-close" class="btn btn-primary btn-block">GOT IT</button>
+    </div>
+  </section>
+
+  <script>
+    window.setTimeout(function () {
+      if (!window.__APEX_READY__) {
+        var err = document.getElementById('loading-error');
+        var st = document.getElementById('loading-status');
+        if (err) err.classList.remove('hidden');
+        if (st) st.textContent = 'Three.js failed to load (open with Live Server & internet)';
+      }
+    }, 7000);
+  </script>
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
